@@ -39,7 +39,7 @@ update-app: update-app-dbgate update-app-rambox update-app-vlc update-app-vscode
 configure-system: configure-system-all configure-system-profile configure-system-locale configure-system-tlp
 configure-shell: configure-shell-all configure-shell-bash configure-shell-zsh
 configure-cli: configure-cli-git configure-cli-ssh configure-cli-mise configure-cli-fzf configure-cli-gh configure-cli-micro configure-cli-ngrok
-configure-runtime: configure-runtime-kubectl
+configure-runtime: configure-runtime-node configure-runtime-kubectl
 configure-pkger: configure-pkger-npm configure-pkger-pnpm configure-pkger-poetry
 configure-pkg: configure-pkg-git-machete
 configure-terminal: configure-terminal-ghostty
@@ -931,6 +931,10 @@ configure-cli-micro:
 configure-cli-ngrok:
 	@echo ====== configure-cli-ngrok ======
 	ln -sf ~/Gdrive/root/home/romainprignon/.ngrok2 ~/.ngrok2
+
+configure-runtime-node:
+	@echo ====== configure-runtime-node ======
+	ln -sf ${HOME}/.dotfiles/prettier/.prettierrc ${HOME}/.prettierrc
 
 configure-runtime-kubectl:
 	@echo ====== configure-runtime-kubectl ======
