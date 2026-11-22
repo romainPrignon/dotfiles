@@ -47,7 +47,7 @@
 				"url": "http://localhost:4001/v1",
 				"toolCalling": false,
 				"vision": false,
-				"maxInputTokens": 128000,
+				"maxInputTokens": 1000000,
 				"maxOutputTokens": 128000
 			}
 		]

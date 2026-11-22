@@ -4,8 +4,11 @@
 // Au lieu de relayer vers un provider, chaque requête est transmise à
 // `claude -p` : une conversation Copilot = une session Claude.
 //
-// Usage : node scripts/llm-claude-proxy.js   (PORT=4001, CWD=/chemin/projet, CLAUDE_ARGS="--model sonnet")
-// Claude est toujours lancé avec --permission-mode auto et dans CWD.
+// Usage : node scripts/llm-claude-proxy.js   (PORT=4001, CWD=/chemin/projet, CLAUDE_ARGS="--model sonnet", DEBUG=1)
+// Dossier de travail : le workspace VS Code courant, extrait du system prompt
+// de Copilot (<workspace_info>) ; CWD n'est qu'un repli.
+// Mode de permission : déduit du mode Copilot (voir detectMode) :
+//   agent -> auto, plan -> plan, ask -> default sans outils d'écriture.
 // Config Copilot : URL de base http://localhost:4001
 //
 // Seuls les messages `user` de Copilot comptent : le system prompt, les
@@ -14,10 +17,12 @@
 
 const http = require("http");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const { spawn } = require("child_process");
 
 const PORT = Number(process.env.PORT) || 4001;
-// Dossier de travail de Claude : explicite, par défaut celui du proxy.
+// Dossier de travail de repli si le workspace n'est pas détecté.
 const CWD = process.env.CWD || process.cwd();
 const EXTRA_ARGS =(process.env.CLAUDE_ARGS || "").split(/\s+/).filter(Boolean);
 
@@ -63,6 +68,64 @@ function split(text) {
   return { text: t, attachments: "" };
 }
 
+// Dossier du workspace : Copilot liste les dossiers ouverts
+// ("following folders:\n- /chemin"), parfois dans un message user. On scanne
+// tous les messages, puis on remonte à la racine git d'un filePath joint ;
+// sinon repli sur CWD.
+const isDir = (d) => {
+  try {
+    return fs.statSync(d).isDirectory();
+  } catch {
+    return false;
+  }
+};
+function gitRoot(file) {
+  let dir = path.dirname(file);
+  while (dir !== path.dirname(dir)) {
+    if ([".git", "package.json"].some((f) => fs.existsSync(path.join(dir, f)))) return dir;
+    dir = path.dirname(dir);
+  }
+  return null;
+}
+function detectCwd(messages) {
+  const all = messages.map((m) => textOf(m.content)).join("\n");
+  const block = all.match(/following folders:\s*\n((?:\s*-\s*.+\n?)+)/i);
+  const candidates = block ? [...block[1].matchAll(/^\s*-\s*(.+?)\s*$/gm)].map((m) => m[1]) : [];
+  for (const c of candidates) {
+    const dir = c.replace(/^["'`]|["'`]$/g, "").replace(/\s+\(.*\)$/, "");
+    if (isDir(dir)) return dir;
+  }
+  for (const m of all.matchAll(/filePath="([^"]+)"/g)) {
+    const root = gitRoot(m[1]);
+    if (root) return root;
+    if (isDir(path.dirname(m[1]))) return path.dirname(m[1]);
+  }
+  return CWD;
+}
+
+// Mode Copilot -> options Claude. Copilot ne transmet pas le mode
+// explicitement : on le déduit des outils exposés (agent = outils d'édition /
+// terminal) et du system prompt (plan). À affiner avec DEBUG=1 si besoin.
+const WRITE_TOOLS = /(replace_string|edit_file|create_file|apply_patch|insert_edit|run_in_terminal|multi_replace)/i;
+function detectMode(body) {
+  const tools = (body.tools || []).map((t) => t.function?.name || t.name || "");
+  const sys = (body.messages || [])
+    .filter((m) => m.role === "system" || m.role === "developer")
+    .map((m) => textOf(m.content))
+    .join("\n");
+  let mode;
+  if (/\bplan(ning)? (agent|mode)\b|\byou are (a |an )?(\w+ )?planning agent\b/i.test(sys)) mode = "plan";
+  else if (tools.some((n) => WRITE_TOOLS.test(n))) mode = "agent";
+  else mode = "ask";
+  const args =
+    mode === "agent"
+      ? ["--permission-mode", "auto"]
+      : mode === "plan"
+        ? ["--permission-mode", "plan"]
+        : ["--permission-mode", "default", "--disallowedTools", "Edit", "Write", "NotebookEdit"];
+  return { mode, args, tools };
+}
+
 const normalize = (text) => split(text).text;
 
 function json(res, status, body) {
@@ -94,19 +157,20 @@ function enqueue(key, task) {
 }
 
 // Lance claude. onText reçoit les deltas ; résout avec { sessionId }.
-function runClaude({ prompt, sessionId, onText, signal }) {
+function runClaude({ prompt, sessionId, onText, signal, cwd, modeArgs }) {
   return new Promise((resolve, reject) => {
     const args = [
       "-p",
-      "--output-format", "stream-json",
+      "--output-format",
+      "stream-json",
       "--verbose",
       "--include-partial-messages",
-      "--permission-mode", "auto",
+      ...modeArgs,
       ...EXTRA_ARGS,
     ];
     if (sessionId) args.push("--resume", sessionId);
 
-    const child = spawn("claude", args, { cwd: CWD, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn("claude", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
     let stderr = "";
     let buffer = "";
     let newSessionId = sessionId;
@@ -203,6 +267,9 @@ const server = http.createServer(async (req, res) => {
     console.log(`  roles: ${(body.messages || []).map((m) => m.role).join(",")}`);
     console.log(userMessages.map((m, i) => `  user[${i}] ${hashes[i].slice(0, 8)} len=${m.length} raw=${JSON.stringify(m.slice(0, 120))} … ${JSON.stringify(m.slice(-120))}`).join("\n"));
   }
+  const cwd = detectCwd(body.messages || []);
+  const { mode, args: modeArgs, tools } = detectMode(body);
+  if (process.env.DEBUG) console.log(`  cwd=${cwd} mode=${mode} tools=${tools.join(",")}`);
   const model = body.model || "claude";
   const stream = body.stream === true;
   const id = "chatcmpl-" + crypto.randomUUID();
@@ -224,7 +291,7 @@ const server = http.createServer(async (req, res) => {
 
   await enqueue(key, async () => {
     let sessionId = prevKey ? sessions[prevKey] : undefined;
-    console.log(`[${key.slice(0, 8)}] ${sessionId ? "resume " + sessionId : "new session"}`);
+    console.log(`[${key.slice(0, 8)}] ${sessionId ? "resume " + sessionId : "new session"} (${mode}, ${cwd})`);
 
     let full = "";
     let started = false;
@@ -245,7 +312,7 @@ const server = http.createServer(async (req, res) => {
 
     // DEBUG : appel à Claude désactivé, on renvoie à la place la conversation
     // reçue de Copilot et le prompt qui serait envoyé à Claude.
-    const attempt = (sid) => runClaude({ prompt, sessionId: sid, onText, signal: ac.signal });
+    const attempt = (sid) => runClaude({ prompt, sessionId: sid, onText, signal: ac.signal, cwd, modeArgs });
     // const attempt = async (sid) => {
     //   const conversation = (body.messages || [])
     //     .map((m, i) => `--- [${i}] ${m.role} ---\n${textOf(m.content) || JSON.stringify(m.content ?? m.tool_calls ?? '')}`)
