@@ -1,39 +1,8 @@
 /* make system font more visible */
-* {
+/* * {
     color: #272822;
 }
-/* revert color for ghostty tab bar and UI */
-#ghostty-window,
-#ghostty-window *,
-.ghostty-window,
-.ghostty-window *,
-window.google-chrome,
-window.google-chrome *,
-window.chromium,
-window.chromium *,
-tabbar,
-tabbar *,
-popover,
-popover *,
-menu,
-menu *,
-dialog,
-dialog *,
-window.dialog,
-window.dialog *,
-window.modal,
-window.modal *,
-adw-dialog,
-adw-dialog * {
-    color: @window_fg_color;
-}
-/* restore legible text color on tooltips */
-tooltip,
-tooltip *,
-.tooltip,
-.tooltip * {
-    color: #ffffff;
-}
+*/
 /* remove the heavy titlebar on gnome terminal */
 terminal-window headerbar *,
 terminal-window .titlebar {
