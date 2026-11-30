@@ -469,9 +469,17 @@ install-gnome-app:
 		synaptic
 	$(MAKE) install-gnome-app-${DIST}-${VERSION}
 
-install-gnome-app-debian-trixie install-gnome-app-debian-bookworm: ;
+install-gnome-app-debian-trixie install-gnome-app-ubuntu-resolute:
+	@echo ====== install-gnome-app-keyd ======
+	sudo apt install -y keyd
 
-install-gnome-app-ubuntu-noble install-gnome-app-ubuntu-resolute: ;
+install-gnome-app-debian-bookworm: ;
+
+install-gnome-app-ubuntu-noble:
+	@echo ====== install-gnome-app-ubuntu-noble ======
+	sudo add-apt-repository -y ppa:keyd-team/ppa
+	sudo apt update
+	sudo apt install -y keyd
 
 install-terminal-ghostty:
 	bin install https://github.com/pkgforge-dev/ghostty-appimage ${HOME}/app/
@@ -970,6 +978,7 @@ configure-pkg-git-machete:
 configure-desktop:
 	@echo ====== configure-desktop ======
 	$(MAKE) configure-desktop-env
+	$(MAKE) configure-desktop-keyboard
 	$(MAKE) configure-desktop-ext
 	$(MAKE) configure-terminal
 	$(MAKE) configure-browser
@@ -980,6 +989,12 @@ configure-desktop-env:
 	ln -sf ${HOME}/.dotfiles/gtk/gtk.css ${HOME}/.config/gtk-3.0/gtk.css
 	ln -sf ${HOME}/.dotfiles/gtk/gtk.css ${HOME}/.config/gtk-4.0/gtk.css
 	ln -sf ${HOME}/.dotfiles/gtk/bookmarks ${HOME}/.config/gtk-3.0/bookmarks
+
+configure-desktop-keyboard:
+	@echo ====== configure-desktop-keyboard ======
+	sudo install -D -m 644 ${HOME}/.dotfiles/keyd/default.conf /etc/keyd/default.conf
+	sudo systemctl enable keyd
+	sudo systemctl restart keyd
 
 configure-desktop-ext:
 	@echo ====== configure-desktop-ext ======
