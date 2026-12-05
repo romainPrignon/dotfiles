@@ -195,6 +195,7 @@
     // diff editor
     "diffEditor.renderSideBySide": false,
     "diffEditor.experimental.showMoves": true,
+    "diffEditor.hideUnchangedRegions.enabled": true,
     // voice
     "accessibility.voice.speechLanguage": "fr-FR",
     "dictation.enabled": false, // use microsoft speech for now

@@ -574,6 +574,7 @@ install-vscode-ext-all:
 	@echo ====== install-vscode-ext-all ======
 	code --install-extension EditorConfig.EditorConfig
 	code --install-extension ctf0.macros
+	code --install-extension vscode/git-tree-compare-await-1.21.0.vsix
 	code --install-extension ms-vscode-remote.remote-containers
 	code --install-extension ms-vsliveshare.vsliveshare
 	code --install-extension oderwat.indent-rainbow

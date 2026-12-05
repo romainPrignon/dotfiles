@@ -36,10 +36,10 @@
         "key": "alt+3",
         "command": "workbench.view.debug"
     },
-    // commit
+    // diff
     {
         "key": "alt+4",
-        "command": "workbench.view.scm"
+        "command": "gitTreeCompareAwait.focus"
     },
     // review
     {
@@ -339,6 +339,41 @@
         "key": "ctrl+pageup",
         "command": "multiDiffEditor.goToPreviousChange",
         "when": "activeEditor == 'multiDiffEditor'"
+    },
+    // worktree
+    {
+        "key": "ctrl+shift+w",
+        "command": "git.openWorktreeInNewWindow"
+    },
+    // git tree compare
+    {
+        "key": "ctrl+shift+alt+c",
+        "command": "gitTreeCompareAwait.openAllChanges"
+    },
+    {
+        "key": "ctrl+f",
+        "command": "gitTreeCompareAwait.filterFiles",
+        "when": "focusedView == 'gitTreeCompareAwait'"
+    },
+    {
+        "key": "ctrl+b",
+        "command": "gitTreeCompareAwait.changeBase",
+        "when": "focusedView == 'gitTreeCompareAwait'"
+    },
+    {
+        "key": "ctrl+w",
+        "command": "gitTreeCompareAwait.changeWorktree",
+        "when": "focusedView == 'gitTreeCompareAwait'"
+    },
+    {
+        "key": "shift+alt+b",
+        "command": "runCommands",
+        "args": { "commands": ["gitTreeCompareAwait.focus", "gitTreeCompareAwait.compareWithBase"] }
+    },
+    {
+        "key": "shift+alt+w",
+        "command": "runCommands",
+        "args": { "commands": ["gitTreeCompareAwait.focus", "gitTreeCompareAwait.compareWithWorktree"] }
     },
     // goto
     {
