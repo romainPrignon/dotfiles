@@ -282,10 +282,6 @@
         "command": "workbench.action.quickTextSearch"
     },
     // macro
-    {
-        "key": "alt+y",
-        "command": "macros.vibeCommit"
-    },
     // copilot
     {
         "key": "alt+i",

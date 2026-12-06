@@ -24,7 +24,7 @@ install-terminal: install-terminal-ghostty
 install-browser: install-browser-chrome install-browser-brave
 install-app: install-app-dbgate install-app-rambox install-app-stacer install-app-virtualbox install-app-vlc install-app-vscode install-app-vscode-insiders install-app-insync install-app-yaak
 install-vscode-ext: install-vscode-ext-all install-vscode-ext-node install-vscode-ext-python install-vscode-ext-gh install-vscode-ext-ai
-install-vscode-insiders-ext: install-vscode-insiders-ext-all
+install-vscode-insiders-ext: install-vscode-insiders-ext-all install-vscode-insiders-ext-ai
 install-ai: install-ai-all install-ai-agent install-ai-skill install-ai-copilot install-ai-gemini install-ai-cli
 install-ai-cli: install-ai-cli-gemini install-ai-cli-copilot
 
@@ -622,6 +622,10 @@ install-vscode-insiders-ext-all:
 	code-insiders --install-extension foam.foam-vscode
 	code-insiders --install-extension mushan.vscode-paste-image
 	code-insiders --install-extension PKief.material-icon-theme
+
+install-vscode-insiders-ext-ai:
+	@echo ====== install-vscode-insiders-ext-ai ======
+	code-insiders --install-extension Google.google-antigravity
 
 install-app-insync:
 	@echo ====== install-app-insync ======

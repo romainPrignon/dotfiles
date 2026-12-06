@@ -80,18 +80,6 @@
     "foam.logging.level": "off",
     // macros
     "macros.list": {
-        "vibeCommit": [
-            "git.stageAllTracked",
-            "git.stageAllUntracked",
-            "github.copilot.git.generateCommitMessage",
-            {
-                "command": "$delay",
-                "args": {
-                    "delay": 500
-                }
-            },
-            "git.commit"
-        ],
         "copilotTabOpen": [
             "workbench.action.toggleSidebarVisibility",
             "workbench.action.chat.openask"
@@ -102,20 +90,12 @@
         ],
         "copilotAgentTabOpen": [
             "workbench.action.toggleSidebarVisibility",
-            "workbench.action.chat.openagent"
+            "antigravity.toggleChatFocus"
         ],
         "copilotAgentTabClose": [
             "workbench.action.toggleSidebarVisibility",
             "workbench.action.toggleAuxiliaryBar"
-        ],
-        "copilotThinkTabOpen": [ // Plan mode
-            "workbench.action.toggleSidebarVisibility",
-            "workbench.action.chat.openPlan"
-        ],
-        "copilotThinkTabClose": [ // Plan mode
-            "workbench.action.toggleSidebarVisibility",
-            "workbench.action.toggleAuxiliaryBar"
-        ],
+        ]
     },
     // themes
     "workbench.colorCustomizations": {
