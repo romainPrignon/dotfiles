@@ -24,8 +24,7 @@ HISTCONTROL="erasedups:ignoredups:ignorespace"
 # Don't record some commands
 export HISTIGNORE="&:[ ]*:exit:history:clear:cd*:ls*:ll*"
 
-# export PROMPT_COMMAND='history -a'"${PROMPT_COMMAND+;$PROMPT_COMMAND}"
-PROMPT_COMMAND+=('history -a')
+PROMPT_COMMAND="history -a${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 #######################################
 
