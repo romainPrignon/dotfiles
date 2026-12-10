@@ -431,6 +431,12 @@
             "text": "Max 72 characters, no scope, no type"
         }
     ],
+    // Agent Window
+    "chat.agentHost.devContainer.stateVolume.enabled": true,
+    "chat.agentHost.devContainer.discovery.enabled": true,
+    "chat.agentHost.devContainer.environments.enabled": true,
+    "chat.agentHost.devContainer.handoff.enabled": true,
+    "chat.remoteSessions.tools.enabled": true,
     // themes
     "editor.tokenColorCustomizations": {
         "[Solarized Light]": {
