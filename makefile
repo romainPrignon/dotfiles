@@ -103,6 +103,9 @@ partner:
 	ln -sfn ~/Gdrive/root/home/romainprignon/.rc/${partner} ~/.partners.d/${partner}
 	ln -sfn ~/Gdrive/root/home/romainprignon/.ssh/${partner} ~/.ssh/${partner}
 
+vm-start:
+	sudo modprobe -r kvm_intel kvm && VBoxManage startvm "vm-pro-romain"
+
 ###### contribute ######
 
 ## make build dist=ubuntu version=focal
