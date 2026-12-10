@@ -51,7 +51,12 @@ function textOf(content) {
 // sert à la clé) et le bloc <attachments> du tour courant (vide dans
 // l'historique). Les instructions qui précèdent sont ignorées.
 function split(text) {
-  const t = text.trim();
+  // Contexte injecté par Copilot CLI : parfois dans un message user à part,
+  // placé après celui de l'utilisateur.
+  const t = text.replace(/<(system_reminder|current_datetime)>[\s\S]*?<\/\1>/g, "").trim();
+  // Fichiers tagués : traités comme des pièces jointes, hors de la clé.
+  const tagged = t.match(/<tagged_files>[\s\S]*<\/tagged_files>$/);
+  if (tagged) return { text: t.slice(0, tagged.index).trim(), attachments: tagged[0] };
   for (const tag of ["prompt", "userRequest"]) {
     const close = `</${tag}>`;
     if (!t.endsWith(close)) continue;
@@ -73,6 +78,7 @@ function split(text) {
 // tous les messages, puis on remonte à la racine git d'un filePath joint ;
 // sinon repli sur CWD.
 const isDir = (d) => {
+  if (!path.isAbsolute(d)) return false
   try {
     return fs.statSync(d).isDirectory();
   } catch {
@@ -89,6 +95,13 @@ function gitRoot(file) {
 }
 function detectCwd(messages) {
   const all = messages.map((m) => textOf(m.content)).join("\n");
+   const sys = messages
+     .filter((m) => m.role === "system" || m.role === "developer")
+     .map((m) => textOf(m.content))
+     .join("\n")
+   for (const m of sys.matchAll(/(?:current working directory|git repository root)\s*:\s*(.+?)\s*$/gim)) {
+     if (isDir(m[1])) return m[1]
+   }
   const block = all.match(/following folders:\s*\n((?:\s*-\s*.+\n?)+)/i);
   const candidates = block ? [...block[1].matchAll(/^\s*-\s*(.+?)\s*$/gm)].map((m) => m[1]) : [];
   for (const c of candidates) {
@@ -96,6 +109,7 @@ function detectCwd(messages) {
     if (isDir(dir)) return dir;
   }
   for (const m of all.matchAll(/filePath="([^"]+)"/g)) {
+    if (!path.isAbsolute(m[1])) continue;
     const root = gitRoot(m[1]);
     if (root) return root;
     if (isDir(path.dirname(m[1]))) return path.dirname(m[1]);
@@ -106,7 +120,8 @@ function detectCwd(messages) {
 // Mode Copilot -> options Claude. Copilot ne transmet pas le mode
 // explicitement : on le déduit des outils exposés (agent = outils d'édition /
 // terminal) et du system prompt (plan). À affiner avec DEBUG=1 si besoin.
-const WRITE_TOOLS = /(replace_string|edit_file|create_file|apply_patch|insert_edit|run_in_terminal|multi_replace)/i;
+const WRITE_TOOLS =
+  /^(bash|edit|create)$|replace_string|edit_file|create_file|apply_patch|insert_edit|run_in_terminal|multi_replace/i
 function detectMode(body) {
   const tools = (body.tools || []).map((t) => t.function?.name || t.name || "");
   const sys = (body.messages || [])
@@ -248,7 +263,8 @@ const server = http.createServer(async (req, res) => {
   const userMessages = (body.messages || [])
     .filter((m) => m.role === "user")
     .map((m) => textOf(m.content))
-    .filter(Boolean);
+    // Écarte les messages vides une fois le contexte injecté retiré.
+    .filter((m) => Object.values(split(m)).some(Boolean));
   if (userMessages.length === 0) return json(res, 400, { error: "No user message" });
 
   // À Claude : les pièces jointes du tour courant + le texte nu de l'utilisateur,
@@ -256,16 +272,29 @@ const server = http.createServer(async (req, res) => {
   const last = split(userMessages[userMessages.length - 1]);
   const prompt = last.attachments ? `${last.attachments}\n\n${last.text}` : last.text;
 
-  // Chaînage : la session est enregistrée sous le hash du dernier message user
-  // et retrouvée au tour suivant via l'avant-dernier. Le premier message n'est
-  // pas stable d'un tour à l'autre (Copilot ré-injecte du contexte).
+  // Copilot CLI donne un ID de conversation dans son system prompt
+  // ("Session folder: .../session-state/<uuid>") : c'est la clé idéale.
+  // Sinon, chaînage : la session est enregistrée sous le hash du dernier message
+  // user et retrouvée au tour suivant via l'avant-dernier. Le premier message
+  // n'est pas stable d'un tour à l'autre (Copilot ré-injecte du contexte).
+  const convId = (body.messages || [])
+    .filter((m) => m.role === "system" || m.role === "developer")
+    .map((m) => textOf(m.content))
+    .join("\n")
+    .match(/Session folder:.*\/session-state\/([0-9a-f-]{36})/i)?.[1];
   const hashes = userMessages.map((m) => crypto.createHash("sha256").update(normalize(m)).digest("hex"));
-  const curKey = hashes[hashes.length - 1];
-  const prevKey = hashes.length > 1 ? hashes[hashes.length - 2] : null;
+  const curKey = convId || hashes[hashes.length - 1];
+  const prevKey = convId || (hashes.length > 1 ? hashes[hashes.length - 2] : null);
   const key = prevKey || curKey;
   if (process.env.DEBUG) {
     console.log(`  roles: ${(body.messages || []).map((m) => m.role).join(",")}`);
     console.log(userMessages.map((m, i) => `  user[${i}] ${hashes[i].slice(0, 8)} len=${m.length} raw=${JSON.stringify(m.slice(0, 120))} … ${JSON.stringify(m.slice(-120))}`).join("\n"));
+  }
+  if (process.env.DEBUG) {
+    const hints = (body.messages || [])
+      .flatMap((m) => textOf(m.content).split("\n"))
+      .filter((l) => /(directory|cwd|workspace|repository|folder).*\/\w/i.test(l))
+    console.log(hints.map((l) => `  hint ${l.slice(0, 200)}`).join("\n"))
   }
   const cwd = detectCwd(body.messages || []);
   const { mode, args: modeArgs, tools } = detectMode(body);
