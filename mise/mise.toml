@@ -28,3 +28,5 @@ krew = "latest"
 java = "latest"
 kotlin = { version = "latest", asset_pattern = "kotlin-compiler-*.zip", bin_path = "kotlinc/bin" }
 antigravity-cli = "latest"
+"github:GreyhavenHQ/greywall" = "latest"
+"github:GreyhavenHQ/greyproxy" = "latest"
