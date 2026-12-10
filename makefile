@@ -1042,7 +1042,7 @@ configure-ai-all:
 
 configure-ai-commit:
 	@echo ====== configure-ai-commit ======
-	ln -sfn ${HOME}/.dotfiles/git/.aicommits ${HOME}/.aicommits
+	cp -f ${HOME}/.dotfiles/git/.aicommits ${HOME}/.aicommits
 
 configure-ai-copilot:
 	@echo ====== configure-ai-copilot ======
