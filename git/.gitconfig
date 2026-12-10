@@ -81,6 +81,10 @@
     lg = log --oneline --graph --abbrev-commit --decorate
     lga = log --graph --oneline --abbrev-commit --decorate --all
 
+    # worktree
+    wta = "!f() { main=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; git worktree add \"$main.worktrees/$1\" \"$1\"; }; f"
+    wtr = "!f() { main=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; git worktree remove \"$main.worktrees/$1\"; }; f"
+
     # Undo
     amend = commit --amend
     uncommit = reset HEAD~

@@ -53,6 +53,11 @@
     },
     // colab
     {
+        "key": "alt+7",
+        "command": "workbench.view.extension.liveshare"
+    },
+    // remote
+    {
         "key": "alt+8",
         "command": "workbench.view.remote"
     },
@@ -344,6 +349,11 @@
     {
         "key": "ctrl+shift+w",
         "command": "git.openWorktreeInNewWindow"
+    },
+    {
+        "key": "ctrl+shift+alt+w",
+        "command": "workbench.action.tasks.runTask",
+        "args": "clone into worktree"
     },
     // git tree compare
     {
