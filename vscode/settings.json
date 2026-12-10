@@ -84,8 +84,9 @@
         "**/*.egg-info/**": true,
     },
     // git
+    "git.detectWorktrees": true,
     "git.untrackedChanges": "separate",
-    "git.autofetch": true,
+    "git.autofetch": false, // might confict with multie window
     "git.autofetchPeriod": 360, // 6 min
     // launch
     "launch": {
@@ -866,7 +867,6 @@
         }
     },
     // en cours de test
-    "git.detectWorktrees": true,
     "terminal.integrated.suggest.enabled": false,
     // a ranger
     
