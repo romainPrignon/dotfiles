@@ -54,13 +54,34 @@
     "files.trimTrailingWhitespace": false, // handle by editorconfig
     // files watcher
     "files.watcherExclude": {
-        "**/.idea/**": true,
+        // --- General / Git / IDE ---
         "**/.git/objects/**": true,
         "**/.git/subtree-cache/**": true,
-        "**/node_modules/**": true,
+        "**/.git/worktrees/**": true,
+        "**/.idea/**": true,
         "**/vendor/**": true,
         "**/coverage/**": true,
-        "**/dist/**": true
+        "**/dist/**": true,
+        "**/build/**": true,
+        "**/.cache/**": true,
+
+        // --- Node.js / TypeScript ---
+        "**/node_modules/**": true,
+        "!**/node_modules/@types": true,
+        "**/.vite/**": true,
+
+        // --- Rust ---
+        "**/target/**": true,
+
+        // --- Python ---
+        "**/.venv/**": true,
+        "**/venv/**": true,
+        "**/__pycache__/**": true,
+        "**/.pytest_cache/**": true,
+        "**/.mypy_cache/**": true,
+        "**/.ruff_cache/**": true,
+        "**/.tox/**": true,
+        "**/*.egg-info/**": true,
     },
     // git
     "git.untrackedChanges": "separate",
@@ -134,12 +155,31 @@
     // search
     "search.exclude": {
         "**/.idea": true,
-        "**/.mypy_cache": true,
-        "**/node_modules": true,
         "**/vendor": true,
         "**/coverage": true,
         "**/dist": true,
-        "**/build": true
+        "**/build": true,
+        "**/.cache": true,
+
+        // --- Node.js / TypeScript ---
+        "**/node_modules": true,
+        "!**/node_modules/@types": true,
+        "**/.vite": true,
+
+         // --- Rust ---
+        "**/target": true,
+
+        // --- Python ---
+        "**/.venv": true,
+        "**/venv": true,
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.mypy_cache": true,
+        "**/.ruff_cache": true,
+        "**/.tox": true,
+        "**/*.egg-info": true,
+        "**/poetry.lock": true,
+        "**/uv.lock": true
     },
     "search.useIgnoreFiles": true,
     // terminal
@@ -347,6 +387,14 @@
         }
     },
     "redhat.telemetry.enabled": false,
+    "yaml.disableSchemaDetection": [
+        "**/.github/workflows/*.yml",
+        "**/.github/workflows/*.yaml",
+        "**/.gitea/workflows/*.yml",
+        "**/.gitea/workflows/*.yaml",
+        "**/.forgejo/workflows/*.yml",
+        "**/.forgejo/workflows/*.yaml"
+    ],
     "indentRainbow.includedLanguages": [
         "python"
     ],
@@ -820,14 +868,8 @@
     // en cours de test
     "git.detectWorktrees": true,
     "terminal.integrated.suggest.enabled": false,
-    // ranger
-    "yaml.disableSchemaDetection": [
-        "**/.github/workflows/*.yml",
-        "**/.github/workflows/*.yaml",
-        "**/.gitea/workflows/*.yml",
-        "**/.gitea/workflows/*.yaml",
-        "**/.forgejo/workflows/*.yml",
-        "**/.forgejo/workflows/*.yaml"
-    ],
-    // ranger
+    // a ranger
+    
+    // not me
+    
 }
