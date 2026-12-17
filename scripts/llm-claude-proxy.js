@@ -14,6 +14,7 @@
 // Seuls les messages `user` de Copilot comptent : le system prompt, les
 // messages assistant et les tool calls sont ignorés. Claude garde son propre
 // historique via --resume.
+// Exception : l'inline chat (Ctrl+I), traité à part (voir handleInline).
 
 const http = require("http");
 const crypto = require("crypto");
@@ -235,6 +236,153 @@ function runClaude({ prompt, sessionId, onText, signal, cwd, modeArgs }) {
   });
 }
 
+// --- Inline chat (Ctrl+I) ----------------------------------------------------
+
+// VS Code n'applique une modification que si le modèle répond par un tool call.
+// Claude n'a ici aucun outil : il propose l'édition en sortie structurée, le
+// proxy la traduit en tool call et VS Code l'applique (avec Accept / Discard).
+
+// Par ordre de préférence : Copilot peut en proposer plusieurs.
+const INLINE_EDIT_TOOLS = [
+  "multi_replace_string_in_file",
+  "replace_string_in_file",
+  "apply_patch",
+  "insert_edit_into_file",
+];
+
+// Volontairement générique : le system prompt de Copilot n'est pas transmis.
+const INLINE_SYSTEM_PROMPT = `You are a coding assistant making a focused change to a single file.
+You have no tools: you cannot read or write anything. Work only from the content provided.
+Propose the change through the structured output:
+- "arguments": the arguments of the edit operation described in the request. Make every change in this single operation. Text to be replaced must match the file exactly, including whitespace, and be unique in the file.
+- "message": only when no change can or should be made, a short explanation. Omit "arguments" in that case.
+Do not make changes unrelated to the request.`;
+
+// Renvoie l'outil d'édition à utiliser si la requête vient de l'inline chat.
+// Le system prompt de Copilot sert uniquement à la reconnaître.
+function inlineEditTool(body) {
+  const isInline = (body.messages || []).some(
+    (m) => (m.role === "system" || m.role === "developer") && /quick, inline code changes/i.test(textOf(m.content)),
+  );
+  if (!isInline) return null;
+  const tools = (body.tools || []).map((t) => t.function || t);
+  return INLINE_EDIT_TOOLS.map((name) => tools.find((t) => t.name === name)).find(Boolean) || null;
+}
+
+// Toute la conversation hors system : fichier, sélection, demande et, lors d'un
+// nouvel essai, les éditions précédentes et leurs résultats.
+function inlinePrompt(messages, tool) {
+  const conversation = messages
+    .filter((m) => m.role !== "system" && m.role !== "developer")
+    .map((m) => {
+      const calls = (m.tool_calls || []).map((c) => `Previous edit attempt: ${c.function.arguments}`);
+      const text = [textOf(m.content), ...calls].filter(Boolean).join("\n");
+      return m.role === "tool" ? `Result of previous edit attempt: ${text}` : text;
+    })
+    .join("\n\n");
+  return `${conversation}\n\nEdit operation "${tool.name}": ${tool.description || ""}`;
+}
+
+// Un seul appel, sans session ni outils ; résout avec l'événement `result`.
+function runClaudeInline({ prompt, schema, cwd, signal }) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      "-p",
+      "--output-format",
+      "json",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--no-session-persistence",
+      "--system-prompt",
+      INLINE_SYSTEM_PROMPT,
+      "--json-schema",
+      JSON.stringify(schema),
+      ...EXTRA_ARGS,
+    ];
+    const child = spawn("claude", args, { cwd, signal, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (d) => (stdout += d));
+    child.stderr.on("data", (d) => (stderr += d));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      let result;
+      try {
+        result = JSON.parse(stdout);
+      } catch {}
+      if (code === 0 && result && !result.is_error) resolve(result);
+      else reject(new Error(result?.result || stderr.trim() || `claude exited with ${code}`));
+    });
+    child.stdin.end(prompt);
+  });
+}
+
+async function handleInline(body, tool, res) {
+  const messages = body.messages || [];
+  const prompt = inlinePrompt(messages, tool);
+  const file = prompt.match(/The filepath is `([^`]+)`/)?.[1];
+  const cwd = (file && path.isAbsolute(file) && gitRoot(file)) || CWD;
+  console.log(`[inline] ${tool.name} (${cwd})`);
+
+  const ac = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) ac.abort();
+  });
+
+  try {
+    const result = await runClaudeInline({
+      prompt,
+      cwd,
+      signal: ac.signal,
+      schema: {
+        type: "object",
+        properties: { arguments: tool.parameters, message: { type: "string" } },
+      },
+    });
+    const output = result.structured_output || {};
+    const message = output.arguments
+      ? { role: "assistant", content: "" }
+      : { role: "assistant", content: output.message || result.result || "No change." };
+    if (output.arguments) {
+      message.tool_calls = [
+        {
+          id: "call_" + crypto.randomUUID(),
+          type: "function",
+          function: { name: tool.name, arguments: JSON.stringify(output.arguments) },
+        },
+      ];
+    }
+    if (process.env.DEBUG) console.log(`  output=${JSON.stringify(output)}`);
+
+    const finish = output.arguments ? "tool_calls" : "stop";
+    const base = {
+      id: "chatcmpl-" + crypto.randomUUID(),
+      created: Math.floor(Date.now() / 1000),
+      model: body.model || "claude",
+    };
+    if (body.stream !== true) {
+      return json(res, 200, {
+        ...base,
+        object: "chat.completion",
+        choices: [{ index: 0, message, finish_reason: finish }],
+        usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+      });
+    }
+    const delta = message.tool_calls
+      ? { ...message, tool_calls: message.tool_calls.map((c, index) => ({ index, ...c })) }
+      : message;
+    const chunk = (d, reason = null) =>
+      `data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [{ index: 0, delta: d, finish_reason: reason }] })}\n\n`;
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    res.end(chunk(delta) + chunk({}, finish) + "data: [DONE]\n\n");
+    console.log(`[inline] done (${finish})`);
+  } catch (err) {
+    console.error(`[inline] error: ${err.message}`);
+    if (!res.destroyed) json(res, 502, { error: { message: err.message } });
+  }
+}
+
 // --- Serveur ----------------------------------------------------------------
 
 const server = http.createServer(async (req, res) => {
@@ -259,6 +407,9 @@ const server = http.createServer(async (req, res) => {
   } catch {
     return json(res, 400, { error: "Invalid JSON" });
   }
+
+  const inlineTool = inlineEditTool(body)
+  if (inlineTool) return handleInline(body, inlineTool, res)
 
   const userMessages = (body.messages || [])
     .filter((m) => m.role === "user")
@@ -406,4 +557,4 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => console.log(`LLM Claude Proxy on http://localhost:${PORT}`));
+server.listen(PORT, "127.0.0.1", () => console.log(`LLM Claude Proxy on http://localhost:${PORT}`))
