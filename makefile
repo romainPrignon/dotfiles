@@ -22,7 +22,7 @@ install-pkger: install-pkger-pnpm install-pkger-uv install-pkger-poetry install-
 install-pkg: install-pkg-docker install-pkg-node install-pkg-python install-pkg-krew
 install-terminal: install-terminal-ghostty
 install-browser: install-browser-chrome install-browser-brave
-install-app: install-app-dbgate install-app-rambox install-app-stacer install-app-virtualbox install-app-vlc install-app-vscode install-app-vscode-insiders install-app-insync install-app-yaak
+install-app: install-app-dbgate install-app-rambox install-app-stacer install-app-virtualbox install-app-vlc install-app-vscode install-app-vscode-insiders install-app-insync install-app-yaak install-app-handy
 install-vscode-ext: install-vscode-ext-all install-vscode-ext-node install-vscode-ext-python install-vscode-ext-gh install-vscode-ext-ai
 install-vscode-insiders-ext: install-vscode-insiders-ext-all install-vscode-insiders-ext-ai
 install-ai: install-ai-all install-ai-agent install-ai-skill install-ai-copilot install-ai-gemini install-ai-cli
@@ -665,6 +665,19 @@ install-app-yaak:
 	curl -fsSL -o ${HOME}/app/yaak.AppImage https://yaak.app/releases/v2026.7.1/linux-x86_64/yaak_2026.7.1_amd64.AppImage
 	chmod a+x ${HOME}/app/yaak.AppImage
 
+install-app-handy:
+	@echo ====== install-app-handy ======
+	$(MAKE) install-app-insync-${DIST}-${VERSION}
+
+install-app-handy-debian-trixie:
+	@echo ====== install-app-handy-debian-trixie ======
+	sudo apt update
+	sudo apt install -t trixie-backports ydotool
+	sudo usermod -aG input ${USER}
+	curl -fsSL https://github.com/cjpais/Handy/releases/download/v0.10.3/Handy_0.10.3_amd64.deb -o /tmp/handy.deb
+	sudo dpkg -i /tmp/handy.deb
+	sudo apt -f -y install
+
 install-ai-all:
 	@echo ====== install-ai-all ======
 	mkdir -p ${HOME}/.agents/
@@ -1073,6 +1086,7 @@ dump-desktop:
 	dconf dump /org/gnome/shell/ > dconf/shell.dconf
 	dconf dump /org/gnome/terminal/ > dconf/terminal.dconf
 	dconf dump /org/gnome/desktop/ > dconf/desktop.dconf
+	dconf dump /org/gnome/settings-daemon/plugins/media-keys/ > dconf/keybindings.dconf
 
 dump-apt:
 	@echo ====== dump-apt ======
@@ -1088,6 +1102,7 @@ load-desktop:
 	dconf load /org/gnome/shell/ < dconf/shell.dconf
 	dconf load /org/gnome/terminal/ < dconf/terminal.dconf
 	dconf load /org/gnome/desktop/ < dconf/desktop.dconf
+	dconf load /org/gnome/settings-daemon/plugins/media-keys/ < dconf/keybindings.dconf
 
 load-apt:
 	@echo ====== load-apt ======

@@ -1,0 +1,7 @@
+[/]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/']
+
+[custom-keybindings/custom1]
+binding='<Shift>exclam'
+command='handy --toggle-transcription\n'
+name='handy'
