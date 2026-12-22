@@ -427,6 +427,7 @@ install-desktop-ext:
 	bash ./scripts/install-desktop-ext.sh just-perfection-desktopjust-perfection.v37
 	bash ./scripts/install-desktop-ext.sh unlockDialogBackgroundsun.wxggmail.com.v40
 	bash ./scripts/install-desktop-ext.sh start-overlay-in-application-viewHex_cz.v14
+	bash ./scripts/install-desktop-ext.sh appindicatorsupportrgcjonas.gmail.com.v66
 
 install-font:
 	@echo ====== install-font ======
@@ -1015,6 +1016,7 @@ configure-desktop-ext:
 	gnome-extensions enable just-perfection-desktop@just-perfection
 	gnome-extensions enable unlockDialogBackground@sun.wxg@gmail.com
 	gnome-extensions enable start-overlay-in-application-view@Hex_cz
+	gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
 
 configure-terminal-ghostty:
 	mkdir -p ${HOME}/.config/ghostty
