@@ -225,6 +225,7 @@ install-cli-all:
 		git-extras \
 		grep \
 		htop \
+		intel-gpu-tools \
 		jq \
 		mmv \
 		net-tools \
@@ -237,7 +238,7 @@ install-cli-all:
 		tree \
 		unzip \
 		wget \
-		wmctrl \
+		wl-clipboard \
 		xclip
 	$(MAKE) install-cli-all-${DIST}-${VERSION}
 
@@ -411,7 +412,7 @@ install-desktop:
 install-desktop-env:
 	@echo ====== install-desktop-env ======
 	sudo apt update
-	sudo apt install -y gdm3 gnome-shell gnome-shell-extension-manager libfuse2 wmctrl
+	sudo apt install -y gdm3 gnome-shell gnome-shell-extension-manager libfuse2 wmctrl libnotify-bin
 	mkdir -p ${HOME}/.config/dconf/
 	mkdir -p ${HOME}/.config/gtk-3.0/
 	mkdir -p ${HOME}/.config/gtk-4.0/
