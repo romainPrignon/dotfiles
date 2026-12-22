@@ -142,7 +142,29 @@ function detectMode(body) {
   return { mode, args, tools };
 }
 
-const normalize = (text) => split(text).text;
+// Regroupe par tour les messages user consécutifs : Copilot en ajoute après
+// celui de l'utilisateur (un par image jointe, contexte injecté).
+function userTurns(messages) {
+  const turns = [];
+  let parts = [];
+  const flush = () => {
+    if (parts.length === 0) return;
+    turns.push({
+      text: parts.map((p) => p.text).filter(Boolean).join("\n\n"),
+      attachments: parts.map((p) => p.attachments).filter(Boolean).join("\n\n"),
+    });
+    parts = [];
+  };
+  for (const m of messages) {
+    if (m.role === "assistant" || m.role === "tool") flush();
+    if (m.role !== "user") continue;
+    const part = split(textOf(m.content));
+    // Écarte les messages vides une fois le contexte injecté retiré.
+    if (part.text || part.attachments) parts.push(part);
+  }
+  flush();
+  return turns;
+}
 
 function json(res, status, body) {
   res.writeHead(status, { "content-type": "application/json" });
@@ -411,21 +433,17 @@ const server = http.createServer(async (req, res) => {
   const inlineTool = inlineEditTool(body)
   if (inlineTool) return handleInline(body, inlineTool, res)
 
-  const userMessages = (body.messages || [])
-    .filter((m) => m.role === "user")
-    .map((m) => textOf(m.content))
-    // Écarte les messages vides une fois le contexte injecté retiré.
-    .filter((m) => Object.values(split(m)).some(Boolean));
-  if (userMessages.length === 0) return json(res, 400, { error: "No user message" });
+  const turns = userTurns(body.messages || []);
+  if (turns.length === 0) return json(res, 400, { error: "No user message" });
 
   // À Claude : les pièces jointes du tour courant + le texte nu de l'utilisateur,
   // sans les instructions de Copilot.
-  const last = split(userMessages[userMessages.length - 1]);
+  const last = turns[turns.length - 1];
   const prompt = last.attachments ? `${last.attachments}\n\n${last.text}` : last.text;
 
   // Copilot CLI donne un ID de conversation dans son system prompt
   // ("Session folder: .../session-state/<uuid>") : c'est la clé idéale.
-  // Sinon, chaînage : la session est enregistrée sous le hash du dernier message
+  // Sinon, chaînage : la session est enregistrée sous le hash du dernier tour
   // user et retrouvée au tour suivant via l'avant-dernier. Le premier message
   // n'est pas stable d'un tour à l'autre (Copilot ré-injecte du contexte).
   const convId = (body.messages || [])
@@ -433,13 +451,13 @@ const server = http.createServer(async (req, res) => {
     .map((m) => textOf(m.content))
     .join("\n")
     .match(/Session folder:.*\/session-state\/([0-9a-f-]{36})/i)?.[1];
-  const hashes = userMessages.map((m) => crypto.createHash("sha256").update(normalize(m)).digest("hex"));
+  const hashes = turns.map((t) => crypto.createHash("sha256").update(t.text).digest("hex"));
   const curKey = convId || hashes[hashes.length - 1];
   const prevKey = convId || (hashes.length > 1 ? hashes[hashes.length - 2] : null);
   const key = prevKey || curKey;
   if (process.env.DEBUG) {
     console.log(`  roles: ${(body.messages || []).map((m) => m.role).join(",")}`);
-    console.log(userMessages.map((m, i) => `  user[${i}] ${hashes[i].slice(0, 8)} len=${m.length} raw=${JSON.stringify(m.slice(0, 120))} … ${JSON.stringify(m.slice(-120))}`).join("\n"));
+    console.log(turns.map((t, i) => `  turn[${i}] ${hashes[i].slice(0, 8)} len=${t.text.length} text=${JSON.stringify(t.text.slice(0, 120))} … ${JSON.stringify(t.text.slice(-120))}`).join("\n"));
   }
   if (process.env.DEBUG) {
     const hints = (body.messages || [])
